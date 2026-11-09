@@ -32,6 +32,7 @@ void loadBuildings(const std::string& directory, CampusGraph& graph) {
     std::ifstream file(filepath);
     if (!file.is_open()) {
         std::cerr << "Error: Could not open " << filepath << "\n";
+        std::cout << "buildings.txt: 0 accepted, 0 rejected\n";
         return;
     }
 
@@ -42,16 +43,33 @@ void loadBuildings(const std::string& directory, CampusGraph& graph) {
         std::string trimmedLine = trim(line);
         if (trimmedLine.empty() || trimmedLine[0] == '#') continue;
 
-        if (graph.addBuilding(trimmedLine)) {
+
+        std::vector<std::string> fields = split(line, '|');
+        if (fields.size() != 1) {
+            std::cout << "Warning: buildings.txt line " << lineNumber
+                      << " rejected (invalid field count; expected 1).\n";
+            rejected++;
+            continue;
+        }
+
+        if (fields[0].empty()) {
+            std::cout << "Warning: buildings.txt line " << lineNumber
+                      << " rejected (empty building name).\n";
+            rejected++;
+            continue;
+        }
+
+        if (graph.addBuilding(fields[0])) {
             accepted++;
         } else {
-            std::cout << "Warning: buildings.txt line " << lineNumber << " rejected (duplicate name).\n";
+            std::cout << "Warning: buildings.txt line " << lineNumber
+                      << " rejected (duplicate building name '" << fields[0] << "').\n";
             rejected++;
         }
     }
-    std::cout << "buildings.txt: " << accepted << " accepted, " << rejected << " rejected\n";
+    std::cout << "buildings.txt: " << accepted << " accepted, "
+              << rejected << " rejected\n";
 }
-
 // Load Connections
 void loadConnections(const std::string& directory, CampusGraph& graph) {
     std::string filepath = directory + "/connections.txt";
@@ -188,7 +206,10 @@ int main(int argc, char* argv[]) {
         std::cout << "\n--- Milestone 1 Menu ---\n";
         std::cout << "1. View all facilities\n";
         std::cout << "2. Search facility by ID\n";
-        // Options 3-9 will be added by Sid and Aayush
+        std::cout << "3. View campus graph\n";
+        std::cout << "4. Display graph counts and degrees\n";
+        std::cout << "5. Find reachable buildings (BFS)\n";
+
         std::cout << "0. Exit\n";
         std::cout << "Enter choice: ";
         
@@ -254,6 +275,31 @@ int main(int argc, char* argv[]) {
         } else {
             std::cout << "Option not implemented yet or out of range.\n";
         }
+    } else if (choice == 8) {
+        std::cout << "Enter starting building: ";
+        std::string startBuilding;
+        if (!std::getline(std::cin, startBuilding)) break;
+        startBuilding = trim(startBuilding);
+
+        if (startBuilding.empty()) {
+            std::cout << "Error: Building name cannot be blank.\n";
+            continue;
+        }
+
+        std::cout << "Enter destination building: ";
+        std::string destBuilding;
+        if (!std::getline(std::cin, destBuilding)) break;
+        destBuilding = trim(destBuilding);
+
+        if (destBuilding.empty()) {
+            std::cout << "Error: Building name cannot be blank.\n";
+            continue;
+        }
+
+        campusGraph.shortestPath(startBuilding, destBuilding);
+    } else if (choice == 17) {
+        campusGraph.displayConnectivityReport();
+    }
     }
     
     return 0;

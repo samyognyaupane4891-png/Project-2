@@ -22,8 +22,12 @@ public:
     void displayGraph() const;
     void displayCountsAndDegrees() const;
     void bfsReachability(const std::string& startBuilding) const;
-    
-    // Will be used later to validate facilities
+    void shortestPath(const std::string& startBuilding,
+                      const std::string& destBuilding) const;
+
+
+    void displayConnectivityReport() const;
+
     bool hasBuilding(const std::string& name) const; 
 };
 
