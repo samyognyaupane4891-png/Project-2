@@ -1,75 +1,181 @@
+// File: HashTable.cpp
+// Purpose: Implements custom separate-chaining HashTable, searches, and facility category report.
+// Author: Samyog Nyaupane (Member A)
+
 #include "HashTable.h"
-#include <iostream>
 #include <cctype>
+#include <iomanip>
+#include <iostream>
 
-HashTable::HashTable(int cap) : capacity(cap), entries(0), collisions(0) {
-    table.resize(capacity);
+namespace {
+std::string trimStr(const std::string& s) {
+    const std::string ws = " \t\r\n";
+    std::size_t start = s.find_first_not_of(ws);
+    if (start == std::string::npos) return "";
+    std::size_t end = s.find_last_not_of(ws);
+    return s.substr(start, end - start + 1);
 }
 
-// Converts a string to uppercase character by character
-std::string HashTable::toUppercase(const std::string& str) {
-    std::string upperStr = str;
-    for (char& c : upperStr) {
-        c = std::toupper(c);
+std::string toUpperStr(const std::string& s) {
+    std::string out = s;
+    for (char& ch : out) {
+        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
     }
-    return upperStr;
+    return out;
 }
+} // namespace
 
-// Custom polynomial rolling hash function
-int HashTable::hashFunction(const std::string& key) const {
-    unsigned int hashValue = 0;
-    for (char c : key) {
-        hashValue = (hashValue * 31) + c; 
+HashTable::HashTable(std::size_t tableCapacity)
+    : capacity(tableCapacity == 0 ? DEFAULT_CAPACITY : tableCapacity),
+      entryCount(0),
+      collisionCount(0),
+      buckets(capacity) {}
+
+// Custom string hash function: sums ASCII values of uppercase ID characters mod capacity.
+std::size_t HashTable::hashFunction(const std::string& upperId) const {
+    std::size_t sum = 0;
+    for (char ch : upperId) {
+        sum += static_cast<unsigned char>(ch);
     }
-    return hashValue % capacity;
+    return sum % capacity;
 }
 
 bool HashTable::insert(const Facility& facility) {
-    std::string upperId = toUppercase(facility.getId());
-    int index = hashFunction(upperId);
+    std::string normalizedId = toUpperStr(trimStr(facility.getId()));
+    std::size_t index = hashFunction(normalizedId);
 
-    // Check for duplicates case-insensitively
-    for (const Facility& f : table[index]) {
-        if (toUppercase(f.getId()) == upperId) {
-            return false; // Reject duplicate
+    // Reject duplicate IDs case-insensitively; duplicates do not increment collisionCount.
+    for (const Facility& existing : buckets[index]) {
+        if (existing.getId() == normalizedId) {
+            return false;
         }
     }
 
-    // Define a collision as inserting into a bucket that already has items
-    if (!table[index].empty()) {
-        collisions++;
+    // Collision = accepted insertion into a bucket that already has at least one entry.
+    if (!buckets[index].empty()) {
+        ++collisionCount;
     }
 
-    table[index].push_back(facility);
-    fileOrderList.push_back(facility);
-    entries++;
+    buckets[index].push_back(facility);
+    orderedFacilities.push_back(facility);
+    ++entryCount;
     return true;
 }
 
-bool HashTable::searchById(std::string id, Facility& foundFacility) const {
-    std::string upperId = toUppercase(id);
-    int index = hashFunction(upperId);
+const Facility* HashTable::findById(const std::string& rawId) const {
+    std::string normalizedId = toUpperStr(trimStr(rawId));
+    std::size_t index = hashFunction(normalizedId);
 
-    for (const Facility& f : table[index]) {
-        if (toUppercase(f.getId()) == upperId) {
-            foundFacility = f;
-            return true;
+    for (const Facility& item : buckets[index]) {
+        if (item.getId() == normalizedId) {
+            return &item;
         }
     }
-    return false;
+    return nullptr;
 }
 
-void HashTable::displayAllInOrder() const {
-    if (fileOrderList.empty()) {
-        std::cout << "No facilities available.\n";
+void HashTable::displayAll() const {
+    if (orderedFacilities.empty()) {
+        std::cout << "No facilities are loaded.\n";
+        std::cout << "Total facilities: 0\n";
         return;
     }
-    for (const Facility& f : fileOrderList) {
-        f.display();
+    for (const Facility& item : orderedFacilities) {
+        item.display();
     }
-    std::cout << "Total facilities: " << entries << "\n";
+    std::cout << "Total facilities: " << orderedFacilities.size() << "\n";
 }
 
-int HashTable::getCapacity() const { return capacity; }
-int HashTable::getEntries() const { return entries; }
-int HashTable::getCollisions() const { return collisions; }
+// FAC-4: Exact complete-name search ignoring case and outer whitespace, in file order.
+void HashTable::searchByName(const std::string& rawName) const {
+    std::string cleaned = trimStr(rawName);
+    if (cleaned.empty()) {
+        std::cout << "Error: Facility name cannot be blank.\n";
+        return;
+    }
+
+    std::string target = toUpperStr(cleaned);
+    std::size_t matches = 0;
+
+    for (const Facility& item : orderedFacilities) {
+        if (toUpperStr(item.getName()) == target) {
+            item.display();
+            ++matches;
+        }
+    }
+
+    if (matches == 0) {
+        std::cout << "No facilities found with name: " << cleaned << "\n";
+    }
+    std::cout << "Matches: " << matches << "\n";
+}
+
+// FAC-5: Exact complete-category search ignoring case and outer whitespace, in file order.
+void HashTable::searchByCategory(const std::string& rawCategory) const {
+    std::string cleaned = trimStr(rawCategory);
+    if (cleaned.empty()) {
+        std::cout << "Error: Facility category cannot be blank.\n";
+        return;
+    }
+
+    std::string target = toUpperStr(cleaned);
+    std::size_t matches = 0;
+
+    for (const Facility& item : orderedFacilities) {
+        if (toUpperStr(item.getCategory()) == target) {
+            item.display();
+            ++matches;
+        }
+    }
+
+    if (matches == 0) {
+        std::cout << "No facilities found in category: " << cleaned << "\n";
+    }
+    std::cout << "Matches: " << matches << "\n";
+}
+
+// RPT-1: Category counts and one-decimal percentages, grouped case-insensitively
+// while preserving the spelling from the first accepted record.
+void HashTable::displayCategoryReport() const {
+    if (orderedFacilities.empty()) {
+        std::cout << "No facilities are available.\n";
+        std::cout << "Total: 0\n";
+        return;
+    }
+
+    struct CategoryStat {
+        std::string displayName;
+        std::string upperName;
+        std::size_t count;
+    };
+
+    std::vector<CategoryStat> stats;
+    for (const Facility& item : orderedFacilities) {
+        std::string upperCat = toUpperStr(item.getCategory());
+        bool found = false;
+        for (CategoryStat& stat : stats) {
+            if (stat.upperName == upperCat) {
+                ++stat.count;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            stats.push_back({item.getCategory(), upperCat, 1});
+        }
+    }
+
+    const std::size_t total = orderedFacilities.size();
+    std::cout << std::fixed << std::setprecision(1);
+    std::cout << "\n--- Facility Category Report ---\n";
+    for (const CategoryStat& stat : stats) {
+        double pct = (static_cast<double>(stat.count) * 100.0) / static_cast<double>(total);
+        std::cout << stat.displayName << " | Count: " << stat.count
+                  << " | " << pct << "%\n";
+    }
+    std::cout << "Total: " << total << " (100.0%)\n";
+}
+
+std::size_t HashTable::getCapacity() const { return capacity; }
+std::size_t HashTable::getEntryCount() const { return entryCount; }
+std::size_t HashTable::getCollisionCount() const { return collisionCount; }

@@ -15,7 +15,6 @@ private:
 
 public:
     CampusGraph();
-
     bool addBuilding(const std::string& name);
     bool addConnection(const std::string& b1, const std::string& b2);
 
@@ -24,7 +23,8 @@ public:
     void bfsReachability(const std::string& startBuilding) const;
     
     // Will be used later to validate facilities
-    bool hasBuilding(const std::string& name) const; 
+    bool hasBuilding(const std::string& name) const;
+    std::string getCanonicalName(const std::string& rawName) const;
 };
 
 #endif
