@@ -9,10 +9,10 @@
 #include <cctype>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
-// Trims leading and trailing spaces, tabs, carriage returns (\r), and newlines.
 std::string trim(const std::string& str) {
     size_t first = str.find_first_not_of(" \t\r\n");
     if (std::string::npos == first) return "";
@@ -20,16 +20,6 @@ std::string trim(const std::string& str) {
     return str.substr(first, (last - first + 1));
 }
 
-// Converts ASCII letters to uppercase.
-std::string toUpper(const std::string& str) {
-    std::string out = str;
-    for (char& ch : out) {
-        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-    }
-    return out;
-}
-
-// Splits a line by delimiter while preserving trailing empty fields and trimming each field.
 std::vector<std::string> split(const std::string& line, char delimiter) {
     std::vector<std::string> tokens;
     size_t start = 0;
@@ -45,16 +35,6 @@ std::vector<std::string> split(const std::string& line, char delimiter) {
     return tokens;
 }
 
-// Validates an already-uppercase facility ID: 'F' followed by exactly 3 digits.
-bool isValidFacilityId(const std::string& upperId) {
-    if (upperId.length() != 4 || upperId[0] != 'F') return false;
-    for (size_t i = 1; i < 4; ++i) {
-        if (!std::isdigit(static_cast<unsigned char>(upperId[i]))) return false;
-    }
-    return true;
-}
-
-// Safely parses a menu choice line (rejects blanks, letters, and numbers outside 0-17).
 bool parseMenuChoice(const std::string& line, int& choice) {
     std::string cleaned = trim(line);
     if (cleaned.empty()) return false;
@@ -125,13 +105,6 @@ void loadConnections(const std::string& directory, CampusGraph& graph) {
             continue;
         }
 
-        if (fields[0].empty() || fields[1].empty()) {
-            std::cout << "Warning: connections.txt line " << lineNumber
-                      << " rejected (empty field).\n";
-            rejected++;
-            continue;
-        }
-
         if (!graph.hasBuilding(fields[0]) || !graph.hasBuilding(fields[1])) {
             std::cout << "Warning: connections.txt line " << lineNumber
                       << " rejected (unknown building).\n";
@@ -151,16 +124,12 @@ void loadConnections(const std::string& directory, CampusGraph& graph) {
               << rejected << " rejected\n";
 }
 
-// Member A: Load Facilities (with M1 fixes: uppercase ID, building validation, canonical building name)
-void loadFacilities(const std::string& directory, const CampusGraph& graph, HashTable& hashTable) {
+// Member A: Load Facilities (will be updated with Member A's final branch)
+void loadFacilities(const std::string& directory, HashTable& hashTable) {
     std::string filepath = directory + "/facilities.txt";
     std::ifstream file(filepath);
     if (!file.is_open()) {
         std::cerr << "Error: Could not open " << filepath << "\n";
-        std::cout << "facilities.txt: 0 accepted, 0 rejected "
-                  << "(hash capacity " << hashTable.getCapacity()
-                  << ", entries " << hashTable.getEntryCount()
-                  << ", collisions " << hashTable.getCollisionCount() << ")\n";
         return;
     }
 
@@ -173,12 +142,10 @@ void loadFacilities(const std::string& directory, const CampusGraph& graph, Hash
         lineNumber++;
         std::string trimmedLine = trim(line);
 
-        // Skip empty lines and comment lines
         if (trimmedLine.empty() || trimmedLine[0] == '#') continue;
 
         std::vector<std::string> fields = split(line, '|');
 
-        // 1. Validate field count
         if (fields.size() != 4) {
             std::cout << "Warning: facilities.txt line " << lineNumber
                       << " rejected (invalid field count).\n";
@@ -186,57 +153,46 @@ void loadFacilities(const std::string& directory, const CampusGraph& graph, Hash
             continue;
         }
 
-        std::string rawId = fields[0];
+        std::string id = fields[0];
         std::string name = fields[1];
-        std::string rawBuilding = fields[2];
+        std::string building = fields[2];
         std::string category = fields[3];
 
-        // 2. Validate empty fields
-        if (rawId.empty() || name.empty() || rawBuilding.empty() || category.empty()) {
+        if (id.empty() || name.empty() || building.empty() || category.empty()) {
             std::cout << "Warning: facilities.txt line " << lineNumber
                       << " rejected (empty field).\n";
             rejected++;
             continue;
         }
 
-        // 3. Normalize ID to uppercase before validation, hashing, and storage
-        std::string upperId = toUpper(rawId);
-        if (!isValidFacilityId(upperId)) {
+        std::string upperId = HashTable::toUppercase(id);
+        if (upperId.length() != 4 || upperId[0] != 'F' ||
+            !isdigit(upperId[1]) || !isdigit(upperId[2]) || !isdigit(upperId[3])) {
             std::cout << "Warning: facilities.txt line " << lineNumber
-                      << " rejected (invalid ID format '" << rawId << "').\n";
+                      << " rejected (invalid ID format).\n";
             rejected++;
             continue;
         }
 
-        // 4. Validate building against buildings.txt and store its canonical spelling
-        std::string canonicalBuilding = graph.getCanonicalName(rawBuilding);
-        if (canonicalBuilding.empty()) {
-            std::cout << "Warning: facilities.txt line " << lineNumber
-                      << " rejected (unknown building '" << rawBuilding << "').\n";
-            rejected++;
-            continue;
-        }
+        Facility f(id, name, building, category);
 
-        // 5. Insert into custom hash table (rejects duplicate IDs case-insensitively)
-        Facility f(upperId, name, canonicalBuilding, category);
         if (hashTable.insert(f)) {
             accepted++;
         } else {
             std::cout << "Warning: facilities.txt line " << lineNumber
-                      << " rejected (duplicate ID '" << upperId << "').\n";
+                      << " rejected (duplicate ID).\n";
             rejected++;
         }
     }
 
-    // LOAD-4 & HASH-7: Facilities Load Summary
     std::cout << "facilities.txt: " << accepted << " accepted, "
-              << rejected << " rejected "
-              << "(hash capacity " << hashTable.getCapacity()
-              << ", entries " << hashTable.getEntryCount()
-              << ", collisions " << hashTable.getCollisionCount() << ")\n";
+              << rejected << " rejected ";
+    std::cout << "(hash capacity " << hashTable.getCapacity()
+              << ", entries " << hashTable.getEntries()
+              << ", collisions " << hashTable.getCollisions() << ")\n";
 }
 
-// Member C: Load Departments
+// Member C: Load Departments (with M1 fixes: root NONE enforcement & exact rejection reasons)
 void loadDepartments(const std::string& directory, DepartmentTree& tree) {
     std::string filepath = directory + "/departments.txt";
     std::ifstream file(filepath);
@@ -256,26 +212,17 @@ void loadDepartments(const std::string& directory, DepartmentTree& tree) {
         std::vector<std::string> fields = split(line, '|');
         if (fields.size() != 2) {
             std::cout << "Warning: departments.txt line " << lineNumber
-                      << " rejected (invalid format).\n";
+                      << " rejected (invalid field count; expected 2).\n";
             rejected++;
             continue;
         }
 
-        std::string name = fields[0];
-        std::string parentName = fields[1];
-
-        if (name.empty() || parentName.empty()) {
-            std::cout << "Warning: departments.txt line " << lineNumber
-                      << " rejected (empty field).\n";
-            rejected++;
-            continue;
-        }
-
-        if (tree.addDepartment(name, parentName)) {
+        std::string reason;
+        if (tree.addDepartment(fields[0], fields[1], reason)) {
             accepted++;
         } else {
             std::cout << "Warning: departments.txt line " << lineNumber
-                      << " rejected (duplicate name or unknown parent).\n";
+                      << " rejected (" << reason << ").\n";
             rejected++;
         }
     }
@@ -289,14 +236,13 @@ int main(int argc, char* argv[]) {
         dataDir = argv[1];
     }
 
-    CampusGraph campusGraph;
     HashTable facilityTable(50);
+    CampusGraph campusGraph;
     DepartmentTree departmentTree;
 
-    // Load all four files in the required order (LOAD-1)
     loadBuildings(dataDir, campusGraph);
     loadConnections(dataDir, campusGraph);
-    loadFacilities(dataDir, campusGraph, facilityTable);
+    loadFacilities(dataDir, facilityTable);
     loadDepartments(dataDir, departmentTree);
 
     std::string inputLine;
@@ -338,50 +284,42 @@ int main(int argc, char* argv[]) {
         }
 
         if (choice == 1) {
-            // Member A (M1): View all facilities
-            facilityTable.displayAll();
+            facilityTable.displayAllInOrder();
         } else if (choice == 2) {
-            // Member A (M1): Search facility by ID
-            std::cout << "Enter Facility ID: ";
             std::string searchId;
+            std::cout << "Enter Facility ID: ";
             if (!std::getline(std::cin, searchId)) break;
 
-            std::string upperSearchId = toUpper(trim(searchId));
-            if (upperSearchId.empty()) {
-                std::cout << "Error: Facility ID cannot be blank.\n";
-            } else if (!isValidFacilityId(upperSearchId)) {
-                std::cout << "Invalid format: an ID is F followed by exactly three digits.\n";
+            std::string upperSearchId = HashTable::toUppercase(trim(searchId));
+
+            if (upperSearchId.length() != 4 || upperSearchId[0] != 'F' ||
+                !isdigit(upperSearchId[1]) || !isdigit(upperSearchId[2]) ||
+                !isdigit(upperSearchId[3])) {
+                std::cout << "Invalid format: an ID is F followed by "
+                             "exactly three digits.\n";
+                continue;
+            }
+
+            Facility found("", "", "", "");
+            if (facilityTable.searchById(upperSearchId, found)) {
+                std::cout << "Found: ";
+                found.display();
             } else {
-                const Facility* found = facilityTable.findById(upperSearchId);
-                if (found != nullptr) {
-                    std::cout << "Found: ";
-                    found->display();
-                } else {
-                    std::cout << "Not found: no facility with ID " << upperSearchId << "\n";
-                }
+                std::cout << "Not found: " << upperSearchId << "\n";
             }
         } else if (choice == 3) {
-            // Member A (Final): Search facility by name
-            std::cout << "Enter facility name: ";
-            std::string name;
-            if (!std::getline(std::cin, name)) break;
-            facilityTable.searchByName(name);
+            // TODO (Member A - Samyog): Wire up facilityTable.searchByName(name)
+            std::cout << "Search facility by name (Option 3) will be integrated by Member A.\n";
         } else if (choice == 4) {
-            // Member A (Final): Search facility by category
-            std::cout << "Enter facility category: ";
-            std::string category;
-            if (!std::getline(std::cin, category)) break;
-            facilityTable.searchByCategory(category);
+            // TODO (Member A - Samyog): Wire up facilityTable.searchByCategory(category)
+            std::cout << "Search facility by category (Option 4) will be integrated by Member A.\n";
         } else if (choice == 5) {
-            // Member B (M1): View campus graph
             campusGraph.displayGraph();
         } else if (choice == 6) {
-            // Member B (M1): Display graph counts and degrees
             campusGraph.displayCountsAndDegrees();
         } else if (choice == 7) {
-            // Member B (M1): Find reachable buildings (BFS)
-            std::cout << "Enter start building: ";
             std::string startBuilding;
+            std::cout << "Enter start building: ";
             if (!std::getline(std::cin, startBuilding)) break;
             startBuilding = trim(startBuilding);
 
@@ -399,37 +337,38 @@ int main(int argc, char* argv[]) {
                 std::cout << "Tree is empty. Enter root department name: ";
                 std::string rootName;
                 if (!std::getline(std::cin, rootName)) break;
-                rootName = trim(rootName);
 
-                if (rootName.empty()) {
-                    std::cout << "Error: Name cannot be blank.\n";
-                } else if (departmentTree.addDepartment(rootName, "NONE")) {
+                std::string reason;
+                if (departmentTree.addDepartment(rootName, "NONE", reason)) {
                     std::cout << "Root department added successfully.\n";
+                } else {
+                    std::cout << "Error: " << reason << ".\n";
                 }
             } else {
                 std::cout << "Enter new department name: ";
                 std::string name;
                 if (!std::getline(std::cin, name)) break;
 
+                if (trim(name).empty()) {
+                    std::cout << "Error: Name cannot be blank.\n";
+                    continue;
+                }
+
                 std::cout << "Enter existing parent department name: ";
                 std::string parent;
                 if (!std::getline(std::cin, parent)) break;
 
-                name = trim(name);
-                parent = trim(parent);
-
-                if (name.empty() || parent.empty()) {
-                    std::cout << "Error: Name and parent cannot be blank.\n";
-                } else if (departmentTree.addDepartment(name, parent)) {
+                std::string reason;
+                if (departmentTree.addDepartment(name, parent, reason)) {
                     std::cout << "Department added successfully.\n";
                 } else {
-                    std::cout << "Error: Duplicate department name or unknown parent.\n";
+                    std::cout << "Error: " << reason << ".\n";
                 }
             }
         } else if (choice == 10) {
             // Member C (M1): Search department
-            std::cout << "Enter department name to search: ";
             std::string searchName;
+            std::cout << "Enter department name to search: ";
             if (!std::getline(std::cin, searchName)) break;
             searchName = trim(searchName);
 
@@ -445,17 +384,17 @@ int main(int argc, char* argv[]) {
             // Member C (M1): Preorder traversal
             departmentTree.displayPreorder();
         } else if (choice == 13) {
-            // TODO (Member C - Aayush): Wire up departmentTree.displayPostorder()
-            std::cout << "Postorder traversal (Option 13) will be integrated by Member C.\n";
+            // Member C (Final): Postorder traversal
+            departmentTree.displayPostorder();
         } else if (choice == 14) {
-            // TODO (Member C - Aayush): Wire up departmentTree.displayLevelOrder()
-            std::cout << "Level-order traversal (Option 14) will be integrated by Member C.\n";
+            // Member C (Final): Level-order traversal
+            departmentTree.displayLevelOrder();
         } else if (choice == 15) {
-            // TODO (Member C - Aayush): Wire up departmentTree.displayStatistics()
-            std::cout << "Department statistics (Option 15) will be integrated by Member C.\n";
+            // Member C (Final): Department statistics
+            departmentTree.displayStatistics();
         } else if (choice == 16) {
-            // Member A (Final): Facility category report
-            facilityTable.displayCategoryReport();
+            // TODO (Member A - Samyog): Wire up facilityTable.displayCategoryReport()
+            std::cout << "Facility category report (Option 16) will be integrated by Member A.\n";
         } else if (choice == 17) {
             // TODO (Member B - Sid): Wire up campusGraph.displayConnectivityReport()
             std::cout << "Graph connectivity report (Option 17) will be integrated by Member B.\n";
