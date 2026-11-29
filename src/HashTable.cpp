@@ -31,13 +31,13 @@ HashTable::HashTable(std::size_t tableCapacity)
       collisionCount(0),
       buckets(capacity) {}
 
-// Custom string hash function: sums ASCII values of uppercase ID characters mod capacity.
+// Custom string hash function: base-31 polynomial rolling hash of uppercase ID mod capacity.
 std::size_t HashTable::hashFunction(const std::string& upperId) const {
-    std::size_t sum = 0;
+    std::size_t hashValue = 0;
     for (char ch : upperId) {
-        sum += static_cast<unsigned char>(ch);
+        hashValue = (hashValue * 31) + static_cast<unsigned char>(ch);
     }
-    return sum % capacity;
+    return hashValue % capacity;
 }
 
 bool HashTable::insert(const Facility& facility) {
