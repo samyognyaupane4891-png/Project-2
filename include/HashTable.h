@@ -1,40 +1,43 @@
-#ifndef HASHTABLE_H
-#define HASHTABLE_H
+// File: HashTable.h
+// Purpose: Custom separate-chaining hash table for facilities plus name/category searches and category report.
+// Author: Samyog Nyaupane (Member A)
+
+#ifndef HASH_TABLE_H
+#define HASH_TABLE_H
 
 #include "Facility.h"
-#include <vector>
+#include <cstddef>
 #include <string>
+#include <vector>
 
 class HashTable {
+public:
+    static constexpr std::size_t DEFAULT_CAPACITY = 50;
+
 private:
-    // The hash table buckets for Separate Chaining
-    std::vector<std::vector<Facility>> table;
-    
-    // Tracks insertion order
-    std::vector<Facility> fileOrderList; 
+    std::size_t capacity;
+    std::size_t entryCount;
+    std::size_t collisionCount;
+    std::vector<std::vector<Facility>> buckets;
+    std::vector<Facility> orderedFacilities; // Preserves file order for display, scans, and report
 
-    int capacity;
-    int entries;
-    int collisions;
-
-    // Custom hash function
-    int hashFunction(const std::string& key) const;
+    std::size_t hashFunction(const std::string& upperId) const;
 
 public:
-
-    HashTable(int cap = 50); 
-
-    // Helper to normalize strings to uppercase
-    static std::string toUppercase(const std::string& str);
+    explicit HashTable(std::size_t tableCapacity = DEFAULT_CAPACITY);
 
     bool insert(const Facility& facility);
-    bool searchById(std::string id, Facility& foundFacility) const;
+    const Facility* findById(const std::string& rawId) const;
+    void displayAll() const;
 
-    void displayAllInOrder() const;
-    
-    int getCapacity() const;
-    int getEntries() const;
-    int getCollisions() const;
+    // Final Submission Member A features:
+    void searchByName(const std::string& rawName) const;
+    void searchByCategory(const std::string& rawCategory) const;
+    void displayCategoryReport() const;
+
+    std::size_t getCapacity() const;
+    std::size_t getEntryCount() const;
+    std::size_t getCollisionCount() const;
 };
 
-#endif
+#endif // HASH_TABLE_H
