@@ -66,7 +66,7 @@ bool parseMenuChoice(const std::string& line, int& choice) {
     }
 }
 
-
+// Member B: Load Buildings (M1 fix: enforce exactly 1 field per record)
 void loadBuildings(const std::string& directory, CampusGraph& graph) {
     std::string filepath = directory + "/buildings.txt";
     std::ifstream file(filepath);
@@ -83,11 +83,26 @@ void loadBuildings(const std::string& directory, CampusGraph& graph) {
         std::string trimmedLine = trim(line);
         if (trimmedLine.empty() || trimmedLine[0] == '#') continue;
 
-        if (graph.addBuilding(trimmedLine)) {
+        std::vector<std::string> fields = split(line, '|');
+        if (fields.size() != 1) {
+            std::cout << "Warning: buildings.txt line " << lineNumber
+                      << " rejected (invalid field count; expected 1).\n";
+            rejected++;
+            continue;
+        }
+
+        if (fields[0].empty()) {
+            std::cout << "Warning: buildings.txt line " << lineNumber
+                      << " rejected (empty building name).\n";
+            rejected++;
+            continue;
+        }
+
+        if (graph.addBuilding(fields[0])) {
             accepted++;
         } else {
             std::cout << "Warning: buildings.txt line " << lineNumber
-                      << " rejected (duplicate name).\n";
+                      << " rejected (duplicate building name '" << fields[0] << "').\n";
             rejected++;
         }
     }
@@ -95,7 +110,7 @@ void loadBuildings(const std::string& directory, CampusGraph& graph) {
               << rejected << " rejected\n";
 }
 
-
+// Member B: Load Connections
 void loadConnections(const std::string& directory, CampusGraph& graph) {
     std::string filepath = directory + "/connections.txt";
     std::ifstream file(filepath);
@@ -139,9 +154,8 @@ void loadConnections(const std::string& directory, CampusGraph& graph) {
               << rejected << " rejected\n";
 }
 
-
-void loadFacilities(const std::string& directory, const CampusGraph& graph,
-    HashTable& hashTable) {
+// Member A: Load Facilities (with M1 fixes: uppercase ID, building validation, canonical building name)
+void loadFacilities(const std::string& directory, const CampusGraph& graph, HashTable& hashTable) {
     std::string filepath = directory + "/facilities.txt";
     std::ifstream file(filepath);
     if (!file.is_open()) {
@@ -218,7 +232,7 @@ void loadFacilities(const std::string& directory, const CampusGraph& graph,
               << ", collisions " << hashTable.getCollisionCount() << ")\n";
 }
 
-
+// Member C: Load Departments (with M1 fixes: root NONE enforcement & exact rejection reasons)
 void loadDepartments(const std::string& directory, DepartmentTree& tree) {
     std::string filepath = directory + "/departments.txt";
     std::ifstream file(filepath);
@@ -310,10 +324,10 @@ int main(int argc, char* argv[]) {
         }
 
         if (choice == 1) {
-
+            // Member A (M1): View all facilities
             facilityTable.displayAll();
         } else if (choice == 2) {
-
+            // Member A (M1): Search facility by ID
             std::cout << "Enter Facility ID: ";
             std::string searchId;
             if (!std::getline(std::cin, searchId)) break;
@@ -322,26 +336,24 @@ int main(int argc, char* argv[]) {
             if (upperSearchId.empty()) {
                 std::cout << "Error: Facility ID cannot be blank.\n";
             } else if (!isValidFacilityId(upperSearchId)) {
-                std::cout << "Invalid format: an ID is F followed by exactly three "
-                             "digits.\n";
+                std::cout << "Invalid format: an ID is F followed by exactly three digits.\n";
             } else {
                 const Facility* found = facilityTable.findById(upperSearchId);
                 if (found != nullptr) {
                     std::cout << "Found: ";
                     found->display();
                 } else {
-                    std::cout << "Not found: no facility with ID " << upperSearchId
-                    << "\n";
+                    std::cout << "Not found: no facility with ID " << upperSearchId << "\n";
                 }
             }
         } else if (choice == 3) {
-
+            // Member A (Final): Search facility by name
             std::cout << "Enter facility name: ";
             std::string name;
             if (!std::getline(std::cin, name)) break;
             facilityTable.searchByName(name);
         } else if (choice == 4) {
-
+            // Member A (Final): Search facility by category
             std::cout << "Enter facility category: ";
             std::string category;
             if (!std::getline(std::cin, category)) break;
@@ -362,18 +374,37 @@ int main(int argc, char* argv[]) {
                 campusGraph.bfsReachability(startBuilding);
             }
         } else if (choice == 8) {
-            // TODO (Member B - Sid): Wire up campusGraph.shortestPath(start, dest)
-            std::cout << "Shortest path (Option 8) will be integrated by Member B.\n";
-        } else if (choice == 9) {
+            // Member B (Final): Find shortest path (BFS)
+            std::cout << "Enter starting building: ";
+            std::string startBuilding;
+            if (!std::getline(std::cin, startBuilding)) break;
+            startBuilding = trim(startBuilding);
 
+            if (startBuilding.empty()) {
+                std::cout << "Error: Building name cannot be blank.\n";
+                continue;
+            }
+
+            std::cout << "Enter destination building: ";
+            std::string destBuilding;
+            if (!std::getline(std::cin, destBuilding)) break;
+            destBuilding = trim(destBuilding);
+
+            if (destBuilding.empty()) {
+                std::cout << "Error: Building name cannot be blank.\n";
+                continue;
+            }
+
+            campusGraph.shortestPath(startBuilding, destBuilding);
+        } else if (choice == 9) {
+            // Member C (M1): Add department
             if (departmentTree.isEmpty()) {
                 std::cout << "Tree is empty. Enter root department name: ";
                 std::string rootName;
                 if (!std::getline(std::cin, rootName)) break;
 
                 std::string reason;
-                if (departmentTree.addDepartment(rootName, "NONE",
-                    reason)) {
+                if (departmentTree.addDepartment(rootName, "NONE", reason)) {
                     std::cout << "Root department added successfully.\n";
                 } else {
                     std::cout << "Error: " << reason << ".\n";
@@ -400,7 +431,7 @@ int main(int argc, char* argv[]) {
                 }
             }
         } else if (choice == 10) {
-
+            // Member C (M1): Search department
             std::string searchName;
             std::cout << "Enter department name to search: ";
             if (!std::getline(std::cin, searchName)) break;
@@ -412,27 +443,26 @@ int main(int argc, char* argv[]) {
                 std::cout << "Department not found.\n";
             }
         } else if (choice == 11) {
-
+            // Member C (M1): Display department hierarchy
             departmentTree.displayHierarchy();
         } else if (choice == 12) {
-
+            // Member C (M1): Preorder traversal
             departmentTree.displayPreorder();
         } else if (choice == 13) {
-
+            // Member C (Final): Postorder traversal
             departmentTree.displayPostorder();
         } else if (choice == 14) {
-
+            // Member C (Final): Level-order traversal
             departmentTree.displayLevelOrder();
         } else if (choice == 15) {
-
+            // Member C (Final): Department statistics
             departmentTree.displayStatistics();
         } else if (choice == 16) {
-
+            // Member A (Final): Facility category report
             facilityTable.displayCategoryReport();
         } else if (choice == 17) {
-            // TODO (Member B - Sid): Wire up campusGraph.displayConnectivityReport()
-            std::cout << "Graph connectivity report (Option 17) will be integrated by "
-                         "Member B.\n";
+            // Member B (Final): Graph connectivity report
+            campusGraph.displayConnectivityReport();
         }
     }
 

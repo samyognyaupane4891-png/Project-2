@@ -134,3 +134,156 @@ void CampusGraph::bfsReachability(const std::string& startBuilding) const {
     }
     std::cout << "Reachable: " << reachableCount << " of " << buildings.size() << " buildings\n";
 }
+void CampusGraph::shortestPath(const std::string& startBuilding,
+                               const std::string& destBuilding) const {
+    if (buildings.empty()) {
+        std::cout << "No buildings available.\n";
+        return;
+    }
+
+    int startIndex = getBuildingIndex(startBuilding);
+    int destIndex = getBuildingIndex(destBuilding);
+
+    if (startIndex == -1 || destIndex == -1) {
+        if (startIndex == -1) {
+            std::cout << "Error: Unknown starting building '" << startBuilding << "'.\n";
+        }
+        if (destIndex == -1) {
+            std::cout << "Error: Unknown destination building '" << destBuilding << "'.\n";
+        }
+        return;
+    }
+
+    if (startIndex == destIndex) {
+        std::cout << buildings[startIndex] << "\n";
+        std::cout << "Number of connections: 0\n";
+        return;
+    }
+
+    std::vector<bool> visited(buildings.size(), false);
+    std::vector<int> parent(buildings.size(), -1);
+    std::queue<int> q;
+
+    // Mark visited when enqueued; adjList order preserves neighbor insertion tie-breaking.
+    visited[startIndex] = true;
+    q.push(startIndex);
+
+    bool found = false;
+    while (!q.empty()) {
+        int currIndex = q.front();
+        q.pop();
+
+        for (const std::string& neighbor : adjList[currIndex]) {
+            int neighborIndex = getBuildingIndex(neighbor);
+            if (!visited[neighborIndex]) {
+                visited[neighborIndex] = true;
+                parent[neighborIndex] = currIndex;
+                if (neighborIndex == destIndex) {
+                    found = true;
+                    break;
+                }
+                q.push(neighborIndex);
+            }
+        }
+        if (found) break;
+    }
+
+    if (!found) {
+        std::cout << "No path exists between " << buildings[startIndex]
+                  << " and " << buildings[destIndex] << ".\n";
+        return;
+    }
+
+    std::vector<int> path;
+    for (int curr = destIndex; curr != -1; curr = parent[curr]) {
+        path.push_back(curr);
+    }
+    std::reverse(path.begin(), path.end());
+
+    for (int idx : path) {
+        std::cout << buildings[idx] << "\n";
+    }
+    std::cout << "Number of connections: " << (path.size() - 1) << "\n";
+}
+
+
+void CampusGraph::displayConnectivityReport() const {
+    if (buildings.empty()) {
+        std::cout << "No buildings are loaded.\n";
+        std::cout << "Total buildings: 0\n";
+        std::cout << "Total connections: 0\n";
+        std::cout << "Highest degree: None\n";
+        std::cout << "Isolated buildings: None\n";
+        std::cout << "Connected components: 0\n";
+        return;
+    }
+
+    size_t totalDegreeSum = 0;
+    size_t maxDegree = 0;
+    for (size_t i = 0; i < buildings.size(); ++i) {
+        size_t deg = adjList[i].size();
+        totalDegreeSum += deg;
+        if (deg > maxDegree) {
+            maxDegree = deg;
+        }
+    }
+
+    std::vector<std::string> highestDegreeBuildings;
+    std::vector<std::string> isolatedBuildings;
+    for (size_t i = 0; i < buildings.size(); ++i) {
+        if (adjList[i].size() == maxDegree) {
+            highestDegreeBuildings.push_back(buildings[i]);
+        }
+        if (adjList[i].empty()) {
+            isolatedBuildings.push_back(buildings[i]);
+        }
+    }
+
+    // Count connected components via BFS over all unvisited buildings.
+    std::vector<bool> visited(buildings.size(), false);
+    size_t components = 0;
+    for (size_t i = 0; i < buildings.size(); ++i) {
+        if (!visited[i]) {
+            ++components;
+            std::queue<int> q;
+            visited[i] = true;
+            q.push(static_cast<int>(i));
+
+            while (!q.empty()) {
+                int currIndex = q.front();
+                q.pop();
+                for (const std::string& neighbor : adjList[currIndex]) {
+                    int neighborIndex = getBuildingIndex(neighbor);
+                    if (!visited[neighborIndex]) {
+                        visited[neighborIndex] = true;
+                        q.push(neighborIndex);
+                    }
+                }
+            }
+        }
+    }
+
+    std::cout << "\n--- Graph Connectivity Report ---\n";
+    std::cout << "Total buildings: " << buildings.size() << "\n";
+    std::cout << "Total connections: " << (totalDegreeSum / 2) << "\n";
+
+    std::cout << "Highest degree (" << maxDegree << "): ";
+    for (size_t i = 0; i < highestDegreeBuildings.size(); ++i) {
+        if (i > 0) std::cout << ", ";
+        std::cout << highestDegreeBuildings[i];
+    }
+    std::cout << "\n";
+
+    std::cout << "Isolated buildings: ";
+    if (isolatedBuildings.empty()) {
+        std::cout << "None";
+    } else {
+        for (size_t i = 0; i < isolatedBuildings.size(); ++i) {
+            if (i > 0) std::cout << ", ";
+            std::cout << isolatedBuildings[i];
+        }
+    }
+    std::cout << "\n";
+
+    std::cout << "Connected components: " << components << "\n";
+}
