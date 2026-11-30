@@ -1,10 +1,64 @@
-Smart Campus Navigation - Milestone 1
+TEAM CONTRIBUTIONS: SMART CAMPUS NAVIGATION SYSTEM
 
-Team Members:
-- Samyog Nyaupane (Member A): Facility records, custom hash table, ID search,
-category report.
-- Siddhanta Tripathi (Member B): Campus graph, BFS reachability, shortest path,
-connectivity report.
-- Aayush Shrestha (Member C): Department tree, traversals, department statistics.
+    Member A: Samyog Nyaupane
+    Milestone 1 Work:
+    Implemented Facility (include/Facility.h, src/Facility.cpp) and custom
+    separate-chaining HashTable (include/HashTable.h, src/HashTable.cpp) using a base
+    31 polynomial rolling hash function. Implemented loadFacilities() and menu
+    Options 1 (View all facilities) and 2 (Search facility by ID).
 
-Shared Work: File loading utilities, menu system, testing, and documentation.
+Milestone 1 Feedback Fixes:
+Added CampusGraph::getCanonicalName() to validate facility buildings against loaded
+buildings and normalize stored building names to canonical spelling. Enforced uppercase
+ ID normalization across Facility, HashTable, and loadFacilities(). Updated split() in
+ main.cpp to preserve trailing empty fields so malformed records are properly rejected.
+  Restored and verified consistency of the base 31 rolling hash function.
+
+Final Submission Features and Integration:
+Implemented Option 3 (Search facility by name, case-insensitive exact match in file
+order with match count), Option 4 (Search facility by category, case-insensitive exact
+match in file order with match count), and Option 16 (Facility category report with
+case-insensitive grouping, counts, and one-decimal percentages). Managed repository
+integration, resolved Pull Request merge conflicts in CampusGraph.h and main.cpp,
+cleaned stray repository files, reviewed teammate Pull Requests, ran full end-to-end
+and Valgrind testing on UNT CELL, and updated final submission documentation.
+
+    Member B: Siddhanta Tripathi
+    Milestone 1 Work:
+    Implemented undirected adjacency-list CampusGraph (include/CampusGraph.h,
+    src/CampusGraph.cpp) with case-insensitive building lookup, duplicate and self-loop
+    rejection, degree counts, and BFS reachability. Implemented loadBuildings(),
+    loadConnections(), and menu Options 5 (View campus graph), 6 (Display graph counts
+    and degrees), and 7 (BFS reachability).
+
+Milestone 1 Feedback Fixes:
+Updated loadBuildings() in main.cpp to reject lines containing extra pipe fields and
+enforce exactly 1 non-empty field per building record.
+
+Final Submission Features and Collaboration:
+Implemented Option 8 (CampusGraph::shortestPath) using BFS with parent tracking,
+path reconstruction, hop-count reporting, same-building handling (0 connections), and
+unreachable or unknown building checks. Implemented Option 17
+(CampusGraph::displayConnectivityReport) reporting total buildings, total connections,
+highest-degree buildings including ties, isolated buildings, and connected component
+count. Submitted Pull Request for Member B final changes and reviewed teammate Pull
+Requests.
+
+    Member C: Aayush Shrestha
+    Milestone 1 Work:
+    Implemented general N-ary DepartmentTree (include/DepartmentTree.h,
+     src/DepartmentTree.cpp) with dynamic node allocation, destructor cleanup, and
+     case-insensitive search. Implemented loadDepartments() and menu Options 9
+     (Add department), 10 (Search department), 11 (Display department hierarchy), and
+     12 (Preorder traversal).
+
+Milestone 1 Feedback Fixes:
+Enforced root NONE parent validation on initial department load and implemented exact
+rejection reason reporting for malformed, duplicate, second-root, or unknown-parent
+records in departments.txt.
+
+Final Submission Features and Collaboration:
+Implemented Option 13 (Postorder traversal), Option 14 (Level-order BFS traversal), and
+Option 15 (Department statistics including total departments, leaf count, and
+tree height). Updated main.cpp to integrate Member C final options, submitted Pull
+Request to main, and participated in team code reviews.

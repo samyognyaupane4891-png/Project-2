@@ -1,44 +1,159 @@
-(Samyog Nyaupane):
-1. Main Classes:
-   - Facility: Stores facility ID, name, building, and category.
-   - HashTable: Implements a custom hash table using separate chaining
-   (an array of std::vector) to handle collisions.
+SMART CAMPUS NAVIGATION SYSTEM DESIGN DOCUMENT (Final Submission)
 
-2. Loading & Validation:
-   Parses facilities.txt using custom split and trim helper functions.
-   Validates that IDs are exactly formatted as 'F' followed by 3 digits,
-   rejecting invalid formats, missing fields, or duplicate IDs.
+Authors: Samyog Nyaupane, Siddhanta Tripathi, Aayush Shrestha
 
-3. Core Logic:
-   The hash function sums the ASCII values of the characters in the uppercase ID,
-   then takes the modulo of the capacity (50). The search function converts user
-   input to uppercase to ensure case-insensitive lookups.
+    System Architecture
+    The application is divided into three independent data structure modules
+    coordinated by src/main.cpp:
 
-(Siddhanta Tripathi): Campus Graph Design
-1. Main Classes:
-   - CampusGraph: Manages campus locations and paths using an adjacency list.
-   - Building struct: Acts as a node, storing the building name, an uppercase
-   version for fast case-insensitive lookups, and a std::vector of neighbor strings.
+    Facility and HashTable (Member A): Stores and queries campus facilities.
 
-2. Loading & Validation:
-   Validates buildings first, then connections. Connections between unknown buildings,
-    duplicates, or self-loops are safely rejected. Case-insensitive string matching
-    ensures robust edge creation regardless of user input capitalization.
+    CampusGraph (Member B): Models campus buildings and undirected walkways.
 
-3. BFS Algorithm:
-   Uses a std::queue to explore the campus level by level. It tracks visited nodes
-   with a boolean array and calculates distance by incrementing the current building's
-   distance before enqueuing neighbors.
+    DepartmentTree (Member C): Models the hierarchical department structure.
 
-(Aayush Shrestha):
-1. Main Classes:
-   - DepartmentTree & DepartmentNode: Implemented as a general (N-ary) tree where each
-    node holds its name and a std::vector of pointers to its child nodes.
+    main.cpp (Shared Driver): Handles command line directory selection, file parsing,
+    cross-file validation, load summaries, and the 0 to 17 interactive menu loop.
 
-2. Tree Construction:
-   Supports dynamic insertion. If the tree is empty, a root is added. Otherwise, new
-   departments are attached to an existing parent node via a recursive search.
+Loading order in main() is strictly:
 
-3. Traversals:
-   Uses recursive traversals for searching (finding a parent node) and displaying the
-   hierarchy (using dynamic spacing/indentation to visually represent depth).
+    buildings.txt
+
+    connections.txt (validated against CampusGraph)
+
+    facilities.txt (validated against CampusGraph via getCanonicalName)
+
+    departments.txt (validated internally by DepartmentTree)
+
+    Module Designs and Complexity Analysis
+
+2.1 Facility and HashTable (Member A, Samyog Nyaupane)
+Data Representation:
+Facility stores id, name, building, and category. Upon construction, id is trimmed and
+normalized to uppercase.
+HashTable uses custom separate chaining with a bucket array of size capacity
+(default 50) plus an orderedFacilities vector to preserve original file insertion
+ order for display, search, and reporting.
+
+Hash Function:
+Base 31 polynomial rolling hash over the uppercase facility ID:
+hashValue = (hashValue * 31) + static_cast(ch)
+index = hashValue % capacity
+Using base 31 spreads sequential IDs (such as F101, F102, F103) evenly across buckets
+and avoids anagram collisions compared to an ASCII sum. A collision is counted only
+when an accepted non-duplicate record is inserted into a bucket that already contains
+at least one entry.
+
+Key Operations and Complexity (n = number of facilities):
+
+    insert(Facility): O(1) average, O(n) worst case. Checks bucket for case-insensitive
+     duplicate ID before appending.
+
+    findById(rawId): O(1) average, O(n) worst case. Normalizes input to uppercase,
+    hashes, and scans a single bucket.
+
+    displayAll(): O(n) iterating through orderedFacilities.
+
+    searchByName(rawName): O(n) case-insensitive exact match over orderedFacilities in
+     file order, reporting match count.
+
+    searchByCategory(rawCategory): O(n) case-insensitive exact match over
+    orderedFacilities in file order, reporting match count.
+
+    displayCategoryReport(): O(n * c) where c is the number of distinct categories.
+    Groups case-insensitively while preserving the spelling of the first accepted
+    record, printing counts and one-decimal percentages summing to 100.0%.
+
+2.2 CampusGraph (Member B, Siddhanta Tripathi)
+Data Representation:
+Undirected, unweighted graph stored using parallel vectors:
+
+    buildings: std::vectorstd::string preserving original spelling and insertion order.
+
+    adjList: std::vector<std::vectorstd::string> storing each building's neighbors in
+    connection insertion order.
+    Helper getBuildingIndex(name) performs case-insensitive lookup, and
+    getCanonicalName(rawName) returns the canonical building spelling from
+    buildings.txt (or empty string if absent) for cross-module facility validation.
+
+Key Operations and Complexity (V = buildings, E = undirected connections):
+
+    addBuilding(name): O(V) duplicate check plus O(1) append.
+
+    addConnection(b1, b2): O(V + deg(b1)) validation. Rejects unknown buildings,
+    self-loops, and duplicate edges.
+
+    displayGraph(): O(V + E) prints each building and its neighbors.
+
+    displayCountsAndDegrees(): O(V) sums adjacency sizes and divides by 2 for
+    undirected edge count.
+
+    bfsReachability(start): BFS using a queue of index and distance pairs and a
+    visited vector marked when enqueued. Prints buildings in BFS discovery order with
+     hop distance.
+
+    shortestPath(start, dest): BFS with visited and parent vectors. Stops upon
+    discovering dest, reconstructs the path via parent links, reverses it, and prints
+     the path and hop count. Ties break by neighbor insertion order. Same start and
+     destination prints 0 connections; unreachable prints a clear message.
+
+    displayConnectivityReport(): Computes total buildings, total connections
+     (sum of degrees divided by 2), maximum degree and all tied highest-degree
+     buildings, all isolated buildings (degree 0), and total connected components via
+     BFS across unvisited vertices.
+
+2.3 DepartmentTree (Member C, Aayush Shrestha)
+Data Representation:
+General N-ary rooted tree of dynamically allocated DepartmentNode objects, each
+storing a department name and a vector of child node pointers. The destructor
+ recursively deletes all nodes postorder to guarantee zero memory leaks on
+  program exit.
+
+Key Operations and Complexity (n = number of departments):
+
+    addDepartment(name, parent, reason): O(n) enforces non-empty names, ensures the
+    first node has parent NONE, rejects a second root, rejects duplicate names
+    case-insensitively, and verifies parent existence, returning an exact rejection
+    reason on failure.
+
+    searchDepartment(name): O(n) case-insensitive search.
+
+    displayHierarchy(): O(n) recursive indented tree printout.
+
+    displayPreorder(): O(n) root before children traversal.
+
+    displayPostorder(): O(n) children before root traversal.
+
+    displayLevelOrder(): O(n) queue-based BFS traversal across tree levels.
+
+    displayStatistics(): O(n) computes total departments, leaf department count, and
+    tree height.
+
+    Milestone 1 Feedback Fixes Implemented
+
+    Facility Building Validation and Canonical Spelling (Member A and B): Added
+    CampusGraph::getCanonicalName() and updated loadFacilities() so any facility
+    referencing an unknown building is rejected, and valid facilities with different
+    building casing are stored with the canonical spelling from buildings.txt.
+
+    Facility ID Normalization (Member A): Facility IDs are trimmed and converted to
+    uppercase prior to format validation, hashing, storage, and display.
+
+    Trailing Empty Field Preservation (Member A): Rewrote split() in main.cpp using
+    string::find() instead of std::getline() so trailing empty fields are preserved and
+     rejected rather than silently dropped.
+
+    Buildings Field Count Validation (Member B): Updated loadBuildings() to split on
+    the pipe character and reject lines with more than one field.
+
+    Department Root and Rejection Reasons (Member C): Updated loadDepartments() and
+    DepartmentTree::addDepartment() to enforce NONE on the first root record and emit
+    exact per-line rejection reasons.
+
+    Input Validation and Memory Management
+    Menu parsing (parseMenuChoice) trims input, rejects non-numeric, blank, and
+    out-of-range values, and loops cleanly without stream corruption. All interactive
+    prompts check std::getline() for EOF and reject blank inputs. HashTable and
+    CampusGraph rely on RAII standard containers, and DepartmentTree explicitly
+    deallocates all dynamic nodes in its destructor. Verified clean under Valgrind
+    with zero leaks and zero memory errors.
