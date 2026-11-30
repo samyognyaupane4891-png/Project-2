@@ -27,6 +27,13 @@ int CampusGraph::getBuildingIndex(const std::string& name) const {
 bool CampusGraph::hasBuilding(const std::string& name) const {
     return getBuildingIndex(name) != -1;
 }
+std::string CampusGraph::getCanonicalName(const std::string& rawName) const {
+    int idx = getBuildingIndex(rawName);
+    if (idx == -1) {
+        return "";
+    }
+    return buildings[idx];
+}
 
 bool CampusGraph::addBuilding(const std::string& name) {
     if (hasBuilding(name)) {
